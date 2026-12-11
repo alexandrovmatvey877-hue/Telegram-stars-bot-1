@@ -174,7 +174,7 @@ async function spin(telegram_id){
     // ======================
 
 
-    if(prize.type === "stars"){
+    if(prize.type === "stars" || prize.type === "balance"){
 
 
         await db.query(`

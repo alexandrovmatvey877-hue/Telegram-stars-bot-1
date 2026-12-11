@@ -31,7 +31,7 @@ async function initDatabase() {
     total_deposit DOUBLE PRECISION DEFAULT 0,
 
     referral_count INTEGER DEFAULT 0,
-    referrer_id BIGINT DEFAULT NULL,
+    referrer_id TEXT DEFAULT NULL,
 
     wallet_address TEXT,
 
@@ -96,6 +96,11 @@ await db.query(`
 await db.query(`
 ALTER TABLE users
 ADD COLUMN IF NOT EXISTS wheel_spins INTEGER DEFAULT 3;
+`);
+await db.query(`
+ALTER TABLE users
+ALTER COLUMN referrer_id TYPE TEXT
+USING referrer_id::TEXT;
 `);
 
 await db.query(`
@@ -249,7 +254,9 @@ CREATE TABLE IF NOT EXISTS wheel_prizes(
 
     chance DOUBLE PRECISION DEFAULT 0,
 
-    enabled BOOLEAN DEFAULT true
+    enabled BOOLEAN DEFAULT true,
+
+    color TEXT DEFAULT '#ffffff'
 
 );
 
@@ -297,42 +304,22 @@ DO NOTHING;
 // DEFAULT PRIZES
 
 await db.query(`
-
-INSERT INTO wheel_prizes
-(name,type,value,chance,color)
-
-SELECT * FROM (
-
-VALUES
-
-('5 Stars','stars',5,35,'#ff5555'),
-
-('10 Stars','stars',10,25,'#ff9900'),
-
-('50 Stars','stars',50,10,'#ffe066'),
-
-('100 Stars','stars',100,3,'#55ff55'),
-
-('Бонус','balance',20,20,'#55aaff'),
-
-('Пусто','none',0,7,'#777777')
-
-) AS prizes(
-name,
-type,
-value,
-chance
-)
-
-WHERE NOT EXISTS(
-SELECT 1 FROM wheel_prizes
-);
-
+ALTER TABLE wheel_prizes
+ADD COLUMN IF NOT EXISTS color TEXT DEFAULT '#ffffff';
 `);
 
 await db.query(`
-ALTER TABLE wheel_prizes
-ADD COLUMN IF NOT EXISTS color TEXT DEFAULT '#ffffff';
+INSERT INTO wheel_prizes(name, type, value, chance, color)
+SELECT * FROM (
+    VALUES
+        ('5 Stars', 'stars', 5, 35, '#ff5555'),
+        ('10 Stars', 'stars', 10, 25, '#ff9900'),
+        ('50 Stars', 'stars', 50, 10, '#ffe066'),
+        ('100 Stars', 'stars', 100, 3, '#55ff55'),
+        ('Бонус', 'balance', 20, 20, '#55aaff'),
+        ('Пусто', 'none', 0, 7, '#777777')
+) AS prizes(name, type, value, chance, color)
+WHERE NOT EXISTS (SELECT 1 FROM wheel_prizes);
 `);
 
 
@@ -390,7 +377,8 @@ CREATE TABLE IF NOT EXISTS promo_uses (
 
     } catch (err) {
 
-        console.error(err);
+        console.error("Database initialization failed:", err);
+        throw err;
 
     }
 

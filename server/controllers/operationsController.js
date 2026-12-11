@@ -114,6 +114,14 @@ exports.createOperation = async (req, res) => {
 
         } = req.body;
 
+        const numericAmount = Number(amount);
+        if (!telegram_id || !type || !Number.isFinite(numericAmount)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid operation"
+            });
+        }
+
         const result = await db.query(`
 
             INSERT INTO operations(
@@ -121,8 +129,8 @@ exports.createOperation = async (req, res) => {
                 telegram_id,
                 username,
                 type,
-                amount,
-                status,
+                numericAmount,
+                status || "completed",
                 comment,
                 created_at
 

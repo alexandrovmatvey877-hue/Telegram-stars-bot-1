@@ -209,63 +209,58 @@ exports.buySpin = async(req,res)=>{
 try{
 
 const db = require("../config/database");
-
-const {
-telegram_id
-}=req.body;
+const { telegram_id } = req.body;
+if (!telegram_id) {
+    return res.status(400).json({
+        success:false,
+        message:"telegram_id required"
+    });
+}
 
 const price = 20;
 
-const user = await db.query(
+const client = await db.connect();
+await client.query("BEGIN");
 
-`SELECT balance,wheel_spins
-FROM users
-WHERE telegram_id=$1`,
+try {
+    const user = await client.query(
+        `SELECT balance
+         FROM users
+         WHERE telegram_id=$1
+         FOR UPDATE`,
+        [String(telegram_id)]
+    );
 
-[telegram_id]
+    if (!user.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({
+            success:false,
+            message:"Пользователь не найден"
+        });
+    }
 
-);
+    if (Number(user.rows[0].balance) < price) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+            success:false,
+            message:"Недостаточно средств"
+        });
+    }
 
-if(!user.rows.length){
-
-return res.status(404).json({
-
-success:false
-
-});
-
+    await client.query(
+        `UPDATE users
+         SET balance=balance-$1,
+             wheel_spins=COALESCE(wheel_spins, 0)+1
+         WHERE telegram_id=$2`,
+        [price, String(telegram_id)]
+    );
+    await client.query("COMMIT");
+} catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+} finally {
+    client.release();
 }
-
-if(Number(user.rows[0].balance)<price){
-
-return res.json({
-
-success:false,
-
-message:"Недостаточно средств"
-
-});
-
-}
-
-await db.query(
-
-`UPDATE users
-
-SET
-
-balance=balance-$1,
-
-wheel_spins=wheel_spins+1
-
-WHERE telegram_id=$2`,
-
-[
-price,
-telegram_id
-]
-
-);
 
 res.json({
 
@@ -460,6 +455,15 @@ chance,
 color
 }=req.body;
 
+const numericValue = Number(value);
+const numericChance = Number(chance);
+if (!name || !type || !Number.isFinite(numericValue) || !Number.isFinite(numericChance) || numericChance < 0) {
+    return res.status(400).json({
+        success:false,
+        message:"Invalid prize"
+    });
+}
+
 
 await db.query(`
 
@@ -478,9 +482,9 @@ VALUES($1,$2,$3,$4,$5)
 [
 name,
 type,
-value,
-chance,
-color
+numericValue,
+numericChance,
+color || "#ffffff"
 ]);
 
 

@@ -64,7 +64,14 @@ exports.deposit = async (req, res) => {
 
         } = req.body;
 
-        await db.query(`
+        if (!telegram_id || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid deposit"
+            });
+        }
+
+        const result = await db.query(`
 
             UPDATE users
 
@@ -77,10 +84,16 @@ exports.deposit = async (req, res) => {
 
         `, [
 
-            amount,
+            Number(amount),
             telegram_id
 
         ]);
+        if (result.rowCount === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
 
         res.json({
             success: true
@@ -113,7 +126,14 @@ exports.withdraw = async (req, res) => {
 
         } = req.body;
 
-        await db.query(`
+        if (!telegram_id || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid withdrawal"
+            });
+        }
+
+        const result = await db.query(`
 
             UPDATE users
 
@@ -123,13 +143,21 @@ exports.withdraw = async (req, res) => {
             total_spent = total_spent + $1
 
             WHERE telegram_id=$2
+            AND balance >= $1
+            RETURNING balance
 
         `, [
 
-            amount,
+            Number(amount),
             telegram_id
 
         ]);
+        if (result.rowCount === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found or insufficient balance"
+            });
+        }
 
         res.json({
             success: true
@@ -162,7 +190,14 @@ exports.setBalance = async (req, res) => {
 
         } = req.body;
 
-        await db.query(`
+        if (!telegram_id || !Number.isFinite(Number(balance)) || Number(balance) < 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid balance"
+            });
+        }
+
+        const result = await db.query(`
 
             UPDATE users
 
@@ -170,12 +205,21 @@ exports.setBalance = async (req, res) => {
 
             WHERE telegram_id=$2
 
+            RETURNING balance
+
         `, [
 
-            balance,
+            Number(balance),
             telegram_id
 
         ]);
+
+        if (result.rowCount === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
 
         res.json({
             success: true

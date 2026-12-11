@@ -1,6 +1,4 @@
 const API_URL = "https://white-stars-api.onrender.com";
-const ADMIN_KEY = "WS_ADMIN_9f82jd72hd82hd82";
-
 async function api(path, method = "GET", body = null) {
 
     console.log("API:", API_URL + path);
@@ -9,7 +7,7 @@ async function api(path, method = "GET", body = null) {
         method,
         headers: {
             "Content-Type": "application/json",
-            "x-admin-key": ADMIN_KEY
+            "x-admin-key": sessionStorage.getItem("whiteStarsAdminKey") || ""
         }
     };
 

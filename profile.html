@@ -652,12 +652,7 @@
 
             try {
                 const res = await fetch(
-                    `https://white-stars-api.onrender.com/api/users/${userId}`,
-                    {
-                        headers: {
-                            "x-admin-key": "white-stars-super-admin"
-                        }
-                    }
+                    `https://white-stars-api.onrender.com/api/users/${userId}`
                 );
 
                 console.log("STATUS =", res.status);
@@ -901,11 +896,16 @@ if (action === "set") {
     body.balance = amount;
 }
 
+const adminKey = sessionStorage.getItem("whiteStarsAdminKey");
+if (!adminKey) {
+    throw new Error("Введите ключ администратора в админ-панели");
+}
+
 const res = await fetch(url, {
     method: "POST",
     headers: {
         "Content-Type": "application/json",
-        "x-admin-key": "WS_ADMIN_9f82jd72hd82hd82"
+        "x-admin-key": adminKey
     },
     body: JSON.stringify(body)
 });
