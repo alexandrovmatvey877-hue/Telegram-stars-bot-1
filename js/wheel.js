@@ -1,471 +1,272 @@
-let currentRotation = 0;
-
-window.onerror = function (message, source, line, col, error) {
-    console.error("❌ JS ERROR:", {
-        message,
-        source,
-        line,
-        col,
-        error
-    });
-};
-
 const API = "https://white-stars-api.onrender.com";
 
-let spinning = false;
-let prizes = [];
-
-const wheel = document.getElementById("wheel");
-const button = document.getElementById("spinBtn");
+const viewport = document.getElementById("rouletteViewport");
+const track = document.getElementById("rouletteTrack");
+const spinBtn = document.getElementById("spinBtn");
 const buyBtn = document.getElementById("buySpinBtn");
 
-// =====================
-// Telegram
-// =====================
-
 const tg = window.Telegram?.WebApp || null;
-
 if (tg) {
     try {
         tg.ready?.();
         tg.expand?.();
     } catch (e) {
-        console.error("Telegram init error", e);
+        console.error("Telegram init error:", e);
     }
 }
+
+let prizes = [];
+let spinning = false;
+const ITEM_WIDTH = 110;
+const ITEM_GAP = 10;
+const STEP = ITEM_WIDTH + ITEM_GAP;
+const TOTAL_CARDS = 56;
+const TARGET_INDEX = 44;
 
 function getUser() {
     return tg?.initDataUnsafe?.user ?? null;
 }
 
-// =====================
-// API helper
-// =====================
-
 async function api(url, options = {}) {
-
     const res = await fetch(url, options);
-
     if (!res.ok) {
         throw new Error(`${res.status} ${res.statusText}`);
     }
-
-    return await res.json();
+    return res.json();
 }
 
-// =====================
-// Купить спин
-// =====================
+function createCardElement(prize, idx) {
+    const card = document.createElement("div");
+    card.className = "roulette-item";
+    card.dataset.index = String(idx);
+    card.style.setProperty("--prize-color", prize.color || "#ffffff");
 
-if (buyBtn) {
+    const title = document.createElement("div");
+    title.className = "roulette-item-title";
+    title.textContent = prize.name || "Приз";
 
-    buyBtn.onclick = async () => {
+    const val = document.createElement("div");
+    val.className = "roulette-item-value";
+    val.textContent = prize.value ? `+${prize.value}` : (prize.type || "");
 
-        try {
-
-            const user = getUser();
-
-            if (!user) {
-                alert("Откройте рулетку через Telegram.");
-                return;
-            }
-
-            const data = await api(API + "/api/wheel/buy", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    telegram_id: user.id
-                })
-            });
-
-            alert(
-                data.success
-                    ? "Спин куплен"
-                    : data.message
-            );
-
-            await loadInfo();
-
-        } catch (e) {
-
-            console.error(e);
-
-            alert("Ошибка покупки спина");
-
-        }
-
-    };
-
+    card.appendChild(title);
+    card.appendChild(val);
+    return card;
 }
 
-// =====================
-// Загрузка рулетки
-// =====================
+function buildIdleTrack() {
+    if (!track || !prizes.length) return;
+    track.style.transition = "none";
+    track.style.transform = "translateX(0px)";
+    track.innerHTML = "";
 
-async function loadWheel() {
-
-    try {
-
-        const data = await api(API + "/api/wheel");
-        if (!data.success) {
-            throw new Error(data.message || "Wheel API error");
-        }
-
-        if (!Array.isArray(data.prizes)) {
-            throw new Error("Prizes is not array");
-        }
-
-        prizes = data.prizes;
-
-        if (!prizes.length) {
-
-            wheel.innerHTML = "<h3>Нет доступных призов</h3>";
-
-            return;
-
-        }
-
-        createWheel();
-
-        renderPrizeList();
-
-    } catch (err) {
-
-        console.error(err);
-
-        wheel.innerHTML = `
-            <div style="padding:20px;text-align:center">
-                ❌ Не удалось загрузить рулетку
-            </div>
-        `;
-
+    for (let i = 0; i < TOTAL_CARDS; i++) {
+        const prize = prizes[i % prizes.length];
+        track.appendChild(createCardElement(prize, i));
     }
-
 }
-
-// ======================
-// Список призов
-// ======================
 
 function renderPrizeList() {
     const box = document.getElementById("prizeList");
-
     if (!box) return;
-
     box.innerHTML = "";
 
     prizes.forEach((p, i) => {
+        const item = document.createElement("div");
+        item.className = "prize-item";
+        item.onclick = () => showPrize(i);
 
-        box.innerHTML += `
-        <div class="prize-item"
-             onclick="showPrize(${i})">
-
-            <div
-                class="color-box"
-                style="background:${p.color}"
-            </div>
-
+        item.innerHTML = `
+            <div class="color-box" style="background:${p.color || "#ffffff"}"></div>
             <div>
-
-                <b>${p.name}</b>
-
-                <br>
-
-                <small>
-                    Шанс: ${p.chance}%
-                </small>
-
+                <b>${p.name}</b><br>
+                <small>Шанс: ${p.chance}%</small>
             </div>
-
-        </div>
         `;
-
+        box.appendChild(item);
     });
-
 }
 
-// =====================
-// Создание круга
-// =====================
-function createWheel() {
-
-    if (!wheel) return;
-    if (!prizes.length) return;
-
-    let gradient = "conic-gradient(";
-    let current = 0;
-
-console.log(prizes);
-alert(JSON.stringify(prizes));
-
-    prizes.forEach((p, i) => {
-
-        const chance = Number(p.chance);
-
-        const start = current;
-        const end = current + chance * 3.6;
-
-        gradient += `
-    ${p.color || `hsl(${i * 55},80%,60%)`}
-    ${start}deg
-    ${end}deg,
-`;
-
-        current = end;
-
-    });
-
-    gradient = gradient.slice(0, -1) + ")";
-
-    wheel.style.background = gradient;
-
+function showPrize(index) {
+    const p = prizes[index];
+    if (!p) return;
+    alert(`🎁 ${p.name}\nШанс: ${p.chance}%\nТип: ${p.type}\nНаграда: ${p.value}`);
 }
-alert(gradient);
-// =====================
-// Крутить
-// =====================
 
-if (button) {
+async function loadWheel() {
+    if (!track) return;
 
-    button.onclick = async () => {
+    try {
+        const data = await api(`${API}/api/wheel`);
+        if (!data.success || !Array.isArray(data.prizes)) {
+            throw new Error(data.message || "Invalid wheel response");
+        }
 
-        if (spinning) return;
+        prizes = data.prizes;
+        if (!prizes.length) {
+            track.innerHTML = `<div style="padding:16px">Нет доступных призов</div>`;
+            return;
+        }
+
+        buildIdleTrack();
+        renderPrizeList();
+    } catch (err) {
+        console.error("loadWheel:", err);
+        track.innerHTML = `<div style="padding:16px">❌ Не удалось загрузить ленту призов</div>`;
+    }
+}
+
+function spinTrackToPrize(winningPrize) {
+    return new Promise((resolve) => {
+        if (!viewport || !track) {
+            resolve();
+            return;
+        }
+
+        track.innerHTML = "";
+        for (let i = 0; i < TOTAL_CARDS; i++) {
+            const p = i === TARGET_INDEX
+                ? winningPrize
+                : prizes[Math.floor(Math.random() * prizes.length)];
+            track.appendChild(createCardElement(p, i));
+        }
+
+        track.style.transition = "none";
+        track.style.transform = "translateX(0px)";
+        track.getBoundingClientRect();
+
+        const viewportCenter = viewport.clientWidth / 2;
+        const jitter = (Math.random() - 0.5) * (ITEM_WIDTH * 0.45);
+        const cardCenter = TARGET_INDEX * STEP + ITEM_WIDTH / 2 + jitter;
+        const offsetX = viewportCenter - cardCenter;
+
+        requestAnimationFrame(() => {
+            track.style.transition = "transform 4.2s cubic-bezier(0.12, 0.85, 0.2, 1)";
+            track.style.transform = `translateX(${offsetX}px)`;
+        });
+
+        setTimeout(() => {
+            const winCard = track.querySelector(`[data-index="${TARGET_INDEX}"]`);
+            if (winCard) {
+                winCard.classList.add("is-winner");
+            }
+            resolve();
+        }, 4300);
+    });
+}
+
+function setSpinButton(enabled, text) {
+    if (!spinBtn) return;
+    spinBtn.disabled = !enabled;
+    spinBtn.innerText = text;
+}
+
+if (spinBtn) {
+    spinBtn.onclick = async () => {
+        if (spinning || !prizes.length) return;
 
         const user = getUser();
-
         if (!user) {
             alert("Откройте рулетку через Telegram.");
             return;
         }
 
         spinning = true;
-
-        button.disabled = true;
-        button.innerText = "🎡 Крутим...";
+        setSpinButton(false, "🎡 Крутим...");
 
         try {
-
-            const data = await api(API + "/api/wheel/spin", {
+            const data = await api(`${API}/api/wheel/spin`, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    telegram_id: user.id
-                })
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ telegram_id: user.id })
             });
 
-            if (!data.success) {
-                alert(data.message || "Ошибка");
-                resetButton();
+            if (!data.success || !data.prize) {
+                alert(data.message || "Ошибка прокрутки");
+                spinning = false;
+                await loadInfo();
                 return;
             }
 
-            const prize = data.prize;
+            await spinTrackToPrize(data.prize);
 
-            if (!prize) {
-                throw new Error("Prize not received");
+            const lastPrizeEl = document.getElementById("lastPrize");
+            if (lastPrizeEl) {
+                lastPrizeEl.innerText = data.prize.name;
             }
 
-            let start = 0;
-
-            for (let i = 0; i < prize.index; i++) {
-
-                start += Number(prizes[i].chance) * 3.6;
-
+            const resultBox = document.getElementById("result");
+            if (resultBox) {
+                resultBox.innerText = `🎉 Выпало: ${data.prize.name}`;
             }
 
-            const angle =
-                start +
-                Number(prize.chance) * 3.6 / 2;
-
-            const extraSpins = 360 * 8;
-
-const targetRotation =
-    currentRotation +
-    360 * 8 +
-    (360 - angle);
-
-wheel.style.transition =
-    "transform 5s cubic-bezier(.17,.67,.19,1)";
-
-wheel.style.transform =
-    `rotate(${targetRotation}deg)`;
-
-currentRotation = targetRotation % 360;
-
-            setTimeout(async () => {
-
-                const lastPrize =
-                    document.getElementById("lastPrize");
-
-                if (lastPrize)
-                    lastPrize.innerText = prize.name;
-
-                alert(`🎉 Вы выиграли: ${prize.name}`);
-
-                resetButton();
-
-                await loadInfo();
-
-            }, 5000);
-
+            alert(`🎉 Вы выиграли: ${data.prize.name}`);
         } catch (err) {
+            console.error("spin error:", err);
+            alert("Ошибка при прокрутке рулетки");
+        } finally {
+            spinning = false;
+            await loadInfo();
+        }
+    };
+}
 
-            console.error(err);
-
-            alert("Ошибка рулетки");
-
-            resetButton();
-
+if (buyBtn) {
+    buyBtn.onclick = async () => {
+        const user = getUser();
+        if (!user) {
+            alert("Откройте рулетку через Telegram.");
+            return;
         }
 
+        try {
+            const data = await api(`${API}/api/wheel/buy`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ telegram_id: user.id })
+            });
+
+            alert(data.success ? "Спин куплен!" : (data.message || "Не удалось купить спин"));
+            await loadInfo();
+        } catch (err) {
+            console.error("buySpin error:", err);
+            alert("Ошибка покупки спина");
+        }
     };
-
 }
-
-// =====================
-// Сброс кнопки
-// =====================
-
-function resetButton() {
-
-    spinning = false;
-
-    if (!button) return;
-
-    button.disabled = false;
-
-    button.innerText = "🎡 Крутить";
-
-}
-
-// =====================
-// Информация
-// =====================
 
 async function loadInfo() {
-
     const user = getUser();
-
-    if (!user) {
-        console.warn("Telegram user not found");
-        return;
-    }
+    if (!user) return;
 
     try {
+        const data = await api(`${API}/api/wheel/info/${user.id}`);
+        if (!data.success) return;
 
-        const data = await api(
-            `${API}/api/wheel/info/${user.id}`
-        );
+        const spinsEl = document.getElementById("spins");
+        if (spinsEl) spinsEl.innerText = data.spins ?? 0;
 
-        if (!data.success)
-            return;
-
-        const spins =
-            document.getElementById("spins");
-
-        if (spins)
-            spins.innerText = data.spins;
-
-        const cooldown =
-            document.getElementById("cooldown");
-
-        if (cooldown) {
-
-            if (data.cooldown === 0) {
-
-                cooldown.innerText = "Доступен";
-
+        const cooldownEl = document.getElementById("cooldown");
+        if (cooldownEl) {
+            if (!data.cooldown || data.cooldown === 0) {
+                cooldownEl.innerText = "Доступен";
             } else {
-
-                const h =
-                    Math.floor(data.cooldown / 3600);
-
-                const m =
-                    Math.floor(
-                        (data.cooldown % 3600) / 60
-                    );
-
-                cooldown.innerText =
-                    `Следующий free спин через ${h}ч ${m}м`;
-
+                const h = Math.floor(data.cooldown / 3600);
+                const m = Math.floor((data.cooldown % 3600) / 60);
+                cooldownEl.innerText = `Через ${h}ч ${m}м`;
             }
-
         }
 
-        const canSpin =
-            data.spins > 0 ||
-            data.cooldown === 0;
-
-        if (button) {
-
-            button.disabled = !canSpin;
-
-            button.innerText =
-                canSpin
-                    ? "🎡 Крутить"
-                    : "Нет спинов";
-
+        const canSpin = (Number(data.spins) || 0) > 0 || Number(data.cooldown) === 0;
+        if (!spinning) {
+            setSpinButton(canSpin, canSpin ? "🎡 Крутить" : "Нет спинов");
         }
-
     } catch (err) {
-
-        console.error("loadInfo:", err);
-
+        console.error("loadInfo error:", err);
     }
-
 }
-
-// =====================
-// Информация о призе
-// =====================
-
-function showPrize(index) {
-
-    const p = prizes[index];
-
-    if (!p) return;
-
-    alert(`
-🎁 ${p.name}
-
-Шанс:
-${p.chance}%
-
-Тип:
-${p.type}
-
-Награда:
-${p.value}
-`);
-
-}
-
-// =====================
-// Старт
-// =====================
-
-console.log("🔥 BEFORE LOAD");
 
 (async () => {
-
-    try {
-
-        await loadWheel();
-
-        console.log("✅ WHEEL LOADED");
-
-        await loadInfo();
-
-        console.log("✅ INFO LOADED");
-
-    } catch (err) {
-
-        console.error("INIT ERROR", err);
-
-    }
-
+    await loadWheel();
+    await loadInfo();
 })();
