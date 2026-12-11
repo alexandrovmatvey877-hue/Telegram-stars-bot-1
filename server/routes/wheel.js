@@ -4,6 +4,8 @@ const router = express.Router();
 
 const wheelController =
 require("../controllers/wheelController");
+const adminGuard =
+require("../middleware/security/adminGuard");
 
 
 // ======================
@@ -65,6 +67,7 @@ wheelController.buySpin
 
 router.get(
 "/admin/history",
+adminGuard,
 wheelController.getHistory
 );
 
@@ -73,23 +76,27 @@ wheelController.getHistory
 
 router.get(
 "/admin/stats",
+adminGuard,
 wheelController.getPrizeStats
 );
 
 router.get(
 "/admin/prizes",
+adminGuard,
 wheelController.adminGetPrizes
 );
 
 
 router.post(
 "/admin/prizes",
+adminGuard,
 wheelController.adminAddPrize
 );
 
 
 router.delete(
 "/admin/prizes/:id",
+adminGuard,
 wheelController.adminDeletePrize
 );
 

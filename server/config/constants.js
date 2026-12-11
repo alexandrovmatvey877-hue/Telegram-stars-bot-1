@@ -5,9 +5,7 @@
 
 const PORT = process.env.PORT || 3000;
 
-const ADMIN_KEY =
-    process.env.ADMIN_KEY ||
-    "white-stars-super-admin";
+const ADMIN_KEY = process.env.ADMIN_KEY;
 
 const APP_NAME = "WHITE STARS";
 

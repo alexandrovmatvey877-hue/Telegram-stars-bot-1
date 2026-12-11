@@ -5,6 +5,12 @@ if (typeof API === "undefined") {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+if (!sessionStorage.getItem("whiteStarsAdminKey")) {
+    const adminKey = prompt("Введите ключ администратора:");
+    if (adminKey) {
+        sessionStorage.setItem("whiteStarsAdminKey", adminKey);
+    }
+}
 const stopBtn = document.getElementById("stopSalesBtn");
 
 if(stopBtn){

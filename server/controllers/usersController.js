@@ -298,6 +298,13 @@ exports.getStats = async(req,res)=>{
 
 
 
+        if (!result.rows.length) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
         res.json({
             success:true,
             stats:result.rows[0]
@@ -407,7 +414,7 @@ exports.getReferrals = async(req,res)=>{
             FROM users
 
 
-            WHERE referrer_id=$1::bigint
+            WHERE referrer_id=$1
 
 
             ORDER BY registered_at DESC

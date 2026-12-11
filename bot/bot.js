@@ -4,6 +4,11 @@ console.log("BOT STARTING", process.pid);
 
 const TelegramBot = require("node-telegram-bot-api");
 
+if (!process.env.BOT_TOKEN) {
+    console.error("FATAL: BOT_TOKEN is not configured");
+    process.exit(1);
+}
+
 const bot = new TelegramBot(process.env.BOT_TOKEN, {
     polling: true
 });

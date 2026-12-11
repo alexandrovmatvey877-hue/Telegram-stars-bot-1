@@ -112,10 +112,6 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-    console.log(`🚀 WHITE STARS started on port ${PORT}`);
-});
-
 // =========================
 // DB INIT (критично — без БД сервер не может работать)
 // =========================
@@ -137,6 +133,10 @@ app.listen(PORT, () => {
         process.exit(1);
 
     }
+
+    app.listen(PORT, () => {
+        console.log(`🚀 WHITE STARS started on port ${PORT}`);
+    });
 
     // =========================
     // TON/STARS PRICE (некритично — сервер не должен падать из-за курса)

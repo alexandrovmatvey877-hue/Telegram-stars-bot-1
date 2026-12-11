@@ -64,6 +64,13 @@ exports.saveWallet = async (req, res) => {
 
         } = req.body;
 
+        if (!telegram_id || typeof wallet_address !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Недостаточно данных"
+            });
+        }
+
         await db.query(
 
             `
